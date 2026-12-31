@@ -33,6 +33,7 @@ const paths = {
   logout: 'M10 17l5-5-5-5m5 5H3m9-9h8v18h-8',
   plus: 'M12 5v14M5 12h14',
   search: 'M21 21l-5-5m2-5a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z',
+  download: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4m4-5 5 5 5-5m-5 5V3',
   file: 'M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6',
   check: 'm5 12 4 4L19 6',
   clock: 'M12 7v5l3 2m6-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',
@@ -562,6 +563,44 @@ function useData<T>(url: string, revision: number) {
 type List<T> = { docs: T[]; totalPages: number }
 type Mutate = (b: Record<string, unknown>, message: string) => Promise<boolean>
 type BuyerOption = { nik: string; name: string; familyName: string; kk: string }
+const customerCsvHeaders = [
+  'No. KK',
+  'NIK KTP',
+  'Nama Pelanggan',
+  'Tempat Tinggal',
+  'Terdaftar',
+  'Nama Anggota',
+  'NIK Anggota',
+]
+function csvCell(value: string) {
+  const safe = /^[\t\r ]*[=+\-@]/.test(value) ? `'${value}` : value
+  return `"${safe.replace(/"/g, '""')}"`
+}
+async function fetchCustomerFamilies() {
+  const families: Family[] = []
+  let pageNumber = 1
+  let totalPages = 1
+  do {
+    const result = await api<List<Family>>(`view=families&page=${pageNumber}`)
+    families.push(...result.docs)
+    totalPages = result.totalPages
+    pageNumber++
+  } while (pageNumber <= totalPages)
+  return families
+}
+function customerExportRows(families: Family[]) {
+  return families.flatMap((family) =>
+    family.members.map((member) => [
+      family.kk,
+      family.nik,
+      family.name,
+      family.address,
+      dateTime(family.createdAt),
+      member.name,
+      member.nik,
+    ]),
+  )
+}
 
 function FamilyForm({
   initial,
@@ -583,6 +622,12 @@ function FamilyForm({
   const [members, setMembers] = useState<Member[]>(
     () => initial?.members.map((member) => ({ ...member })) ?? [{ name: '', nik: '' }],
   )
+  function updateIdentity(key: 'nik' | 'name', value: string) {
+    setDraft((current) => ({ ...current, [key]: value }))
+    setMembers((current) =>
+      current.map((member, index) => (index === 0 ? { ...member, [key]: value } : member)),
+    )
+  }
   async function submit(e: FormEvent) {
     e.preventDefault()
     const body = initial
@@ -625,7 +670,10 @@ function FamilyForm({
             <input
               className={input}
               value={draft[key]}
-              onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+              onChange={(e) => {
+                if (key === 'nik' || key === 'name') updateIdentity(key, e.target.value)
+                else setDraft((current) => ({ ...current, [key]: e.target.value }))
+              }}
               inputMode={key === 'name' ? 'text' : 'numeric'}
               pattern={key === 'name' ? undefined : '[0-9]{16}'}
               maxLength={key === 'name' ? 140 : 16}
@@ -717,10 +765,108 @@ function Customers({ revision, save, busy }: { revision: number; save: Mutate; b
   const [typed, setTyped] = useState('')
   const [term, setTerm] = useState('')
   const [page, setPage] = useState(1)
+  const [exporting, setExporting] = useState<'csv' | 'pdf' | null>(null)
+  const [downloadMessage, setDownloadMessage] = useState('')
   const data = useData<List<Family>>(
     `view=families&q=${encodeURIComponent(term)}&page=${page}`,
     revision,
   )
+  async function downloadCsv() {
+    setExporting('csv')
+    setDownloadMessage('')
+    try {
+      const families = await fetchCustomerFamilies()
+      const rows = customerExportRows(families)
+      const csv = [customerCsvHeaders, ...rows]
+        .map((row) => row.map(csvCell).join(','))
+        .join('\r\n')
+      const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `data-pelanggan-${dayKey()}.csv`
+      document.body.append(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+      setDownloadMessage(`CSV siap: ${families.length} pelanggan dan ${rows.length} anggota.`)
+    } catch (e) {
+      setDownloadMessage(`Unduhan gagal: ${e instanceof Error ? e.message : 'Terjadi kesalahan.'}`)
+    } finally {
+      setExporting(null)
+    }
+  }
+  async function downloadPdf() {
+    setExporting('pdf')
+    setDownloadMessage('')
+    try {
+      const families = await fetchCustomerFamilies()
+      const rows = customerExportRows(families)
+      const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+        import('jspdf'),
+        import('jspdf-autotable'),
+      ])
+      const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
+      const exportDate = dateTime(new Date().toISOString())
+      pdf.setProperties({ title: 'Data Pelanggan KDKMP GERITAN', subject: 'Daftar pelanggan LPG' })
+      autoTable(pdf, {
+        head: [customerCsvHeaders],
+        body: rows,
+        theme: 'grid',
+        startY: 25,
+        margin: { top: 25, right: 10, bottom: 13, left: 10 },
+        styles: {
+          font: 'helvetica',
+          fontSize: 7.5,
+          cellPadding: 1.6,
+          overflow: 'linebreak',
+          valign: 'middle',
+          lineColor: [220, 231, 220],
+          lineWidth: 0.1,
+        },
+        headStyles: {
+          fillColor: [20, 83, 64],
+          textColor: [255, 255, 255],
+          fontStyle: 'bold',
+        },
+        alternateRowStyles: { fillColor: [245, 249, 245] },
+        columnStyles: {
+          0: { cellWidth: 31 },
+          1: { cellWidth: 32 },
+          2: { cellWidth: 35 },
+          3: { cellWidth: 54 },
+          4: { cellWidth: 42 },
+          5: { cellWidth: 48 },
+          6: { cellWidth: 34 },
+        },
+        willDrawPage: () => {
+          pdf.setFont('helvetica', 'bold')
+          pdf.setFontSize(14)
+          pdf.setTextColor(24, 73, 55)
+          pdf.text('KDKMP GERITAN - Data Pelanggan', 10, 12)
+          pdf.setFont('helvetica', 'normal')
+          pdf.setFontSize(8)
+          pdf.setTextColor(78, 100, 88)
+          pdf.text(`Diekspor: ${exportDate}`, 10, 19)
+        },
+        didDrawPage: ({ pageNumber }) => {
+          pdf.setFontSize(8)
+          pdf.setTextColor(78, 100, 88)
+          pdf.text(
+            `Halaman ${pageNumber}`,
+            pdf.internal.pageSize.getWidth() - 10,
+            pdf.internal.pageSize.getHeight() - 5,
+            { align: 'right' },
+          )
+        },
+      })
+      pdf.save(`data-pelanggan-${dayKey()}.pdf`)
+      setDownloadMessage(`PDF siap: ${families.length} pelanggan dan ${rows.length} anggota.`)
+    } catch (e) {
+      setDownloadMessage(`Unduhan gagal: ${e instanceof Error ? e.message : 'Terjadi kesalahan.'}`)
+    } finally {
+      setExporting(null)
+    }
+  }
   if (add || editing)
     return (
       <FamilyForm
@@ -786,17 +932,31 @@ function Customers({ revision, save, busy }: { revision: number; save: Mutate; b
                   <span className="font-normal text-[#52675b]">· {f.members.length} anggota</span>
                 </summary>
                 <div className="grid gap-3 break-words">
-                  <p className={sub}>
-                    NIK KTP: {f.nik} · No. KK: {f.kk}
-                    <br />
-                    {f.address}
-                    <br />
-                    Terdaftar {dateTime(f.createdAt)} · Stok saat input: {f.stock} tabung
-                  </p>
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-x-2 gap-y-1 text-sm sm:grid-cols-[12rem_auto_minmax(0,1fr)]">
+                    <span className="font-semibold text-[#405e4e]">NO. KK</span>
+                    <span className="text-center">:</span>
+                    <span className="min-w-0 break-all text-[#4e6458]">{f.kk}</span>
+                    <span className="font-semibold text-[#405e4e]">Tempat Tinggal</span>
+                    <span className="text-center">:</span>
+                    <span className="min-w-0 break-words text-[#4e6458]">{f.address}</span>
+                    <span className="font-semibold text-[#405e4e]">Terdaftar</span>
+                    <span className="text-center">:</span>
+                    <span className="min-w-0 break-words text-[#4e6458]">
+                      {dateTime(f.createdAt)}
+                    </span>
+                  </div>
+                  <h3 className="text-sm font-bold text-[#405e4e]">Anggota KK</h3>
                   <ul className="grid gap-1 text-sm">
                     {f.members.map((m) => (
-                      <li key={m.nik}>
-                        {m.name} · {m.nik}
+                      <li
+                        key={m.nik}
+                        className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-x-2 sm:grid-cols-[12rem_auto_minmax(0,1fr)]"
+                      >
+                        <span className="min-w-0 break-words">{m.name}</span>
+                        <span className="text-center">:</span>
+                        <span className="min-w-0 break-all tabular-nums sm:whitespace-nowrap">
+                          {m.nik}
+                        </span>
                       </li>
                     ))}
                   </ul>
@@ -818,6 +978,39 @@ function Customers({ revision, save, busy }: { revision: number; save: Mutate; b
         </ul>
       )}
       <Pager page={page} total={data.data?.totalPages ?? 1} set={setPage} />
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#e5ece4] pt-4">
+        <p className={sub}>
+          Ekspor semua pelanggan dan anggota KK; satu baris untuk setiap anggota.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className={soft}
+            disabled={busy || exporting !== null || !data.data || !!data.error}
+            onClick={() => void downloadCsv()}
+          >
+            <Icon name="download" size={18} />
+            {exporting === 'csv' ? 'Menyiapkan CSV…' : 'Download CSV'}
+          </button>
+          <button
+            type="button"
+            className={soft}
+            disabled={busy || exporting !== null || !data.data || !!data.error}
+            onClick={() => void downloadPdf()}
+          >
+            <Icon name="file" size={18} />
+            {exporting === 'pdf' ? 'Menyiapkan PDF…' : 'Download PDF'}
+          </button>
+        </div>
+      </div>
+      {downloadMessage && (
+        <p
+          role="status"
+          className={`mt-2 text-sm ${downloadMessage.startsWith('Unduhan gagal') ? 'text-red-700' : sub}`}
+        >
+          {downloadMessage}
+        </p>
+      )}
     </section>
   )
 }
