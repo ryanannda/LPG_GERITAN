@@ -1,0 +1,22 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Run Next.js web app",
+			"type": "shell",
+			"command": "pnpm",
+			"args": [
+				"exec",
+				"next",
+				"dev",
+				"--port",
+				"3000",
+				"--hostname",
+				"0.0.0.0"
+			],
+			"isBackground": true,
+			"problemMatcher": [],
+			"group": "build"
+		}
+	]
+}

@@ -1,0 +1,10 @@
+{
+  "description": "Mobile-friendly LPG gas POS for store admins to manage customer records, inventory, weekly family purchase limits, real-time sales, and shift reports.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
