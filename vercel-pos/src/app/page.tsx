@@ -32,9 +32,8 @@ const paths = {
   logout: 'M10 17l5-5-5-5m5 5H3m9-9h8v18h-8',
   plus: 'M12 5v14M5 12h14',
   search: 'M21 21l-5-5m2-5a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z',
-  upload: 'M12 16V3m-5 5 5-5 5 5M4 16v5h16v-5',
-  check: 'm5 12 4 4L19 6',
   file: 'M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6',
+  check: 'm5 12 4 4L19 6',
   clock: 'M12 7v5l3 2m6-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',
 }
 type Glyph = keyof typeof paths
@@ -74,7 +73,7 @@ const nav = [
 ] as const
 const descriptions = [
   'Pantau aktivitas toko dan penjualan LPG Anda dalam satu tempat.',
-  'Kelola data keluarga dan dokumen pelanggan yang terdaftar.',
+  'Kelola data keluarga dan identitas pelanggan yang terdaftar.',
   'Perbarui jumlah tabung LPG 3 kg yang tersedia di toko.',
   'Verifikasi NIK dan kuota mingguan sebelum mencatat penjualan.',
   'Tinjau riwayat transaksi dan simpan rekap saat shift berakhir.',
@@ -533,69 +532,6 @@ type List<T> = { docs: T[]; totalPages: number }
 type Mutate = (b: Record<string, unknown>, message: string) => Promise<boolean>
 type BuyerOption = { nik: string; name: string; familyName: string; kk: string }
 
-async function jpeg(file: File) {
-  if (file.size > 16000000) throw new Error('Foto tidak boleh lebih besar dari 16 MB.')
-  const bmp = await createImageBitmap(file)
-  const c = document.createElement('canvas')
-  const scale = Math.min(1, 2300 / Math.max(bmp.width, bmp.height))
-  c.width = Math.round(bmp.width * scale)
-  c.height = Math.round(bmp.height * scale)
-  const ctx = c.getContext('2d')
-  if (!ctx) {
-    bmp.close()
-    throw new Error('Perangkat tidak dapat membuka foto.')
-  }
-  ctx.fillStyle = '#fff'
-  ctx.fillRect(0, 0, c.width, c.height)
-  ctx.drawImage(bmp, 0, 0, c.width, c.height)
-  bmp.close()
-  for (const quality of [0.87, 0.77, 0.65, 0.5, 0.36]) {
-    const data = c.toDataURL('image/jpeg', quality).split(',')[1]
-    if (data && data.length <= 1000000) return data
-  }
-  throw new Error('Foto terlalu besar. Coba foto lain yang lebih kecil.')
-}
-function parseKtp(raw: string) {
-  const field = (re: RegExp) => raw.match(re)?.[1]?.trim() ?? ''
-  const address = [
-    field(/^\s*Alamat\s*[:;.]?\s*([^\n]+)/im),
-    field(/^\s*RT\s*\/?\s*RW\s*[:;.]?\s*([^\n]+)/im),
-    field(/^\s*Kel\s*\/?\s*Desa\s*[:;.]?\s*([^\n]+)/im),
-    field(/^\s*Kecamatan\s*[:;.]?\s*([^\n]+)/im),
-    field(/^\s*((?:KABUPATEN|KOTA)\s+[^\n]+)/im),
-    field(/^\s*(PROVINSI\s+[^\n]+)/im),
-  ]
-    .filter(Boolean)
-    .join(', ')
-  return {
-    nik: field(/\bN[I1L]K\s*[:;.]?\s*((?:\d[ ]*){16})/im).replace(/\s/g, ''),
-    name: field(/^\s*Nama\s*[:;.]?\s*([^\n]+)/im),
-    address,
-  }
-}
-function parseKk(raw: string) {
-  const kk = (
-    raw.match(/(?:\bNo\.?\s*(?:KK)?|\bKARTU KELUARGA)\s*[:;.]?\s*((?:\d[ ]*){16})/i)?.[1] ??
-    raw.slice(0, 300).match(/\b\d{16}\b/)?.[0] ??
-    ''
-  ).replace(/\s/g, '')
-  const members = raw
-    .split('\n')
-    .flatMap((line) => {
-      const match = line.match(/(?:^|\s)((?:\d[ ]*){16})(?!\d)/)
-      if (!match) return []
-      const nik = match[1].replace(/\s/g, '')
-      const name = line
-        .slice(0, match.index)
-        .replace(/^\W*\d{1,2}[\s.)|:]+/, '')
-        .replace(/[^a-zÀ-ž.' -]/gi, ' ')
-        .replace(/\s+/g, ' ')
-        .trim()
-      return nik !== kk && name.length >= 3 ? [{ nik, name }] : []
-    })
-    .filter((member, i, list) => list.findIndex((m) => m.nik === member.nik) === i)
-  return { kk, members }
-}
 function FamilyForm({
   initial,
   save,
@@ -612,66 +548,10 @@ function FamilyForm({
     name: initial?.name ?? '',
     address: initial?.address ?? '',
     kk: initial?.kk ?? '',
-    ktpPhoto: '',
-    kkPhoto: '',
   }))
   const [members, setMembers] = useState<Member[]>(
     () => initial?.members.map((member) => ({ ...member })) ?? [{ name: '', nik: '' }],
   )
-  const [reads, setReads] = useState<Record<'ktp' | 'kk', string>>({ ktp: '', kk: '' })
-  const [reading, setReading] = useState(false)
-  async function scan(part: 'ktp' | 'kk', file: File) {
-    setReading(true)
-    setReads((s) => ({ ...s, [part]: 'Menyiapkan foto…' }))
-    setDraft((d) => ({ ...d, [`${part}Photo`]: '' }))
-    try {
-      const photo = await jpeg(file)
-      setDraft((d) => ({ ...d, [`${part}Photo`]: photo }))
-      setReads((s) => ({ ...s, [part]: 'Membaca dokumen dengan OCR…' }))
-      const { createWorker } = await import('tesseract.js')
-      const worker = await createWorker('ind')
-      try {
-        const { data } = await worker.recognize(`data:image/jpeg;base64,${photo}`)
-        if (part === 'ktp') {
-          const result = parseKtp(data.text)
-          setDraft((d) => ({
-            ...d,
-            nik: result.nik || d.nik,
-            name: result.name || d.name,
-            address: result.address || d.address,
-          }))
-          setReads((s) => ({
-            ...s,
-            ktp:
-              result.nik && result.name && result.address
-                ? 'Hasil OCR terisi. Cocokkan dengan foto.'
-                : 'Sebagian kolom belum terbaca. Lengkapi secara manual.',
-          }))
-        } else {
-          const result = parseKk(data.text)
-          setDraft((d) => ({ ...d, kk: result.kk || d.kk }))
-          if (result.members.length) setMembers(result.members.slice(0, 30))
-          setReads((s) => ({
-            ...s,
-            kk:
-              result.kk && result.members.length
-                ? 'Hasil OCR terisi. Periksa semua baris anggota.'
-                : 'Sebagian kolom belum terbaca. Lengkapi secara manual.',
-          }))
-        }
-      } finally {
-        await worker.terminate()
-      }
-    } catch {
-      setReads((s) => ({
-        ...s,
-        [part]:
-          'Pembacaan belum berhasil. Periksa foto dan isi data secara manual, atau unggah ulang.',
-      }))
-    } finally {
-      setReading(false)
-    }
-  }
   async function submit(e: FormEvent) {
     e.preventDefault()
     const body = initial
@@ -680,9 +560,7 @@ function FamilyForm({
     if (
       await save(
         body,
-        initial
-          ? 'Data pelanggan berhasil diperbarui.'
-          : 'Data KK dan dokumen pelanggan tersimpan.',
+        initial ? 'Data pelanggan berhasil diperbarui.' : 'Data pelanggan berhasil disimpan.',
       )
     )
       back()
@@ -696,42 +574,13 @@ function FamilyForm({
           </h2>
           <p className={sub}>
             {initial
-              ? 'Perbarui data dan identitas anggota. Foto lama tetap digunakan jika tidak diganti.'
-              : 'Foto yang jelas membantu OCR membaca data dengan akurat.'}
+              ? 'Perbarui data pelanggan dan identitas anggota.'
+              : 'Isi data pelanggan dan seluruh anggota keluarga.'}
           </p>
         </div>
-        <button type="button" className={soft} onClick={back} disabled={reading || busy}>
+        <button type="button" className={soft} onClick={back} disabled={busy}>
           Kembali
         </button>
-      </div>
-      <div className="grid gap-3 md:grid-cols-2">
-        {(['ktp', 'kk'] as const).map((part) => (
-          <Field
-            key={part}
-            label={`Foto ${part.toUpperCase()}${initial ? ' · opsional, unggah untuk mengganti' : ' · wajib'}`}
-          >
-            <span className="flex items-center gap-2 rounded-xl border border-dashed border-[#b5cdb9] bg-[#f4f8f1] p-3 text-[#315e47]">
-              <Icon name="upload" />
-              <input
-                className="min-h-11 min-w-0 flex-1 text-sm file:mr-2 file:min-h-11 file:rounded-lg file:border-0 file:bg-[#e4f0de] file:px-2 file:font-bold"
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                disabled={reading || busy}
-                onChange={(e) => {
-                  const f = e.target.files?.[0]
-                  if (f) void scan(part, f)
-                  e.target.value = ''
-                }}
-              />
-            </span>
-            <span className={sub} role="status">
-              {reads[part] ||
-                (initial
-                  ? 'Foto tersimpan; JPG, PNG, atau WebP untuk mengganti · maksimal 16 MB'
-                  : 'JPG, PNG, atau WebP · maksimal 16 MB')}
-            </span>
-          </Field>
-        ))}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         {(
@@ -823,10 +672,7 @@ function FamilyForm({
       </section>
       <div>
         <p className={`mb-3 ${sub}`}>Pastikan seluruh anggota tercantum, termasuk pemilik KTP.</p>
-        <button
-          className={solid}
-          disabled={busy || reading || (!initial && (!draft.ktpPhoto || !draft.kkPhoto))}
-        >
+        <button className={solid} disabled={busy}>
           <Icon name="check" size={17} /> {initial ? 'Simpan perubahan' : 'Simpan data pelanggan'}
         </button>
       </div>
@@ -840,48 +686,10 @@ function Customers({ revision, save, busy }: { revision: number; save: Mutate; b
   const [typed, setTyped] = useState('')
   const [term, setTerm] = useState('')
   const [page, setPage] = useState(1)
-  const dialog = useRef<HTMLDialogElement>(null)
-  const [documentUrl, setDocumentUrl] = useState('')
-  const [photoError, setPhotoError] = useState('')
-  const pendingPhoto = useRef<AbortController | null>(null)
-  const object = useRef('')
   const data = useData<List<Family>>(
     `view=families&q=${encodeURIComponent(term)}&page=${page}`,
     revision,
   )
-  function clearPhoto() {
-    pendingPhoto.current?.abort()
-    if (object.current) URL.revokeObjectURL(object.current)
-    object.current = ''
-    setDocumentUrl('')
-    setPhotoError('')
-  }
-  useEffect(
-    () => () => {
-      pendingPhoto.current?.abort()
-      if (object.current) URL.revokeObjectURL(object.current)
-    },
-    [],
-  )
-  async function openPhoto(id: Family['id'], part: 'ktp' | 'kk') {
-    clearPhoto()
-    dialog.current?.showModal()
-    const request = new AbortController()
-    pendingPhoto.current = request
-    try {
-      const res = await fetch(`/api/pos?view=photo&id=${encodeURIComponent(id)}&part=${part}`, {
-        cache: 'no-store',
-        signal: request.signal,
-      })
-      if (!res.ok) throw new Error()
-      const blob = await res.blob()
-      if (request.signal.aborted) return
-      object.current = URL.createObjectURL(blob)
-      setDocumentUrl(object.current)
-    } catch {
-      if (!request.signal.aborted) setPhotoError('Foto tidak dapat ditampilkan.')
-    }
-  }
   if (add || editing)
     return (
       <FamilyForm
@@ -962,12 +770,6 @@ function Customers({ revision, save, busy }: { revision: number; save: Mutate; b
                     ))}
                   </ul>
                   <div className="flex flex-wrap gap-2">
-                    <button className={soft} onClick={() => void openPhoto(f.id, 'ktp')}>
-                      <Icon name="file" size={16} /> Lihat KTP
-                    </button>
-                    <button className={soft} onClick={() => void openPhoto(f.id, 'kk')}>
-                      <Icon name="file" size={16} /> Lihat KK
-                    </button>
                     <button
                       type="button"
                       className={soft}
@@ -985,39 +787,6 @@ function Customers({ revision, save, busy }: { revision: number; save: Mutate; b
         </ul>
       )}
       <Pager page={page} total={data.data?.totalPages ?? 1} set={setPage} />
-      <dialog
-        ref={dialog}
-        onClose={clearPhoto}
-        aria-labelledby="document-title"
-        className="m-auto w-[min(92vw,780px)] rounded-2xl bg-white p-4 shadow-2xl backdrop:bg-[#102a21bb]"
-      >
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 id="document-title" className="font-extrabold">
-            Foto dokumen
-          </h2>
-          <form method="dialog">
-            <button className={soft} autoFocus>
-              Tutup
-            </button>
-          </form>
-        </div>
-        {photoError ? (
-          <Notice>{photoError}</Notice>
-        ) : documentUrl ? (
-          <object
-            data={documentUrl}
-            type="image/jpeg"
-            aria-label="Foto dokumen pelanggan"
-            className="h-[min(65vh,550px)] w-full rounded-xl bg-[#f3f7f0]"
-          >
-            <p className={sub}>Foto tidak dapat ditampilkan.</p>
-          </object>
-        ) : (
-          <p role="status" className={sub}>
-            Memuat dokumen…
-          </p>
-        )}
-      </dialog>
     </section>
   )
 }

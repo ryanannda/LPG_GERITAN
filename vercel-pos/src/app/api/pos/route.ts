@@ -236,35 +236,6 @@ export async function GET(req: Request) {
       })
     }
 
-    if (view === 'photo') {
-      const id = text(q.get('id'), 80)
-      const part = q.get('part')
-      if (
-        !id ||
-        !/^[\w-]+$/.test(id) ||
-        (part !== 'ktp' && part !== 'kk') ||
-        req.headers.get('sec-fetch-site') === 'cross-site'
-      ) {
-        throw new PosError('Dokumen tidak ditemukan.', 404)
-      }
-
-      const { data, error } = await supabase
-        .from('households')
-        .select('ktp_photo,kk_photo')
-        .eq('id', id)
-        .maybeSingle()
-      if (error) throw error
-      const photo = part === 'ktp' ? data?.ktp_photo : data?.kk_photo
-      if (!photo) throw new PosError('Dokumen tidak ditemukan.', 404)
-      return new Response(new Uint8Array(Buffer.from(photo, 'base64')), {
-        headers: {
-          ...headers,
-          'Content-Type': 'image/jpeg',
-          'Cross-Origin-Resource-Policy': 'same-origin',
-        },
-      })
-    }
-
     if (view === 'stock') {
       const { data, error, count } = await supabase
         .from('pos_register')
@@ -336,28 +307,6 @@ export async function GET(req: Request) {
   } catch (e) {
     return error(e)
   }
-}
-
-function photo(value: unknown) {
-  if (
-    typeof value !== 'string' ||
-    value.length > 1000000 ||
-    !/^[A-Za-z0-9+/]+={0,2}$/.test(value)
-  ) {
-    throw new PosError('Unggah foto KTP dan KK yang valid.')
-  }
-  const bytes = Buffer.from(value, 'base64')
-  if (
-    bytes.length < 100 ||
-    bytes[0] !== 255 ||
-    bytes[1] !== 216 ||
-    bytes[2] !== 255 ||
-    bytes.at(-2) !== 255 ||
-    bytes.at(-1) !== 217
-  ) {
-    throw new PosError('Foto dokumen tidak dapat dibaca.')
-  }
-  return value
 }
 
 export async function POST(req: Request) {
@@ -440,9 +389,6 @@ export async function POST(req: Request) {
       if (!nikOK(nik) || !nikOK(kk) || !name || !address)
         throw new PosError('Periksa NIK, nomor KK, nama, dan alamat.')
       const members = familyMembers(body.members, nik)
-      const ktpPhoto =
-        body.ktpPhoto === undefined || body.ktpPhoto === '' ? null : photo(body.ktpPhoto)
-      const kkPhoto = body.kkPhoto === undefined || body.kkPhoto === '' ? null : photo(body.kkPhoto)
       const niks = members.map((member) => member.nik)
       const [duplicateNik, duplicateKK, duplicateMember] = await Promise.all([
         s.admin.from('households').select('id').eq('nik', nik).neq('id', id).limit(1).maybeSingle(),
@@ -468,12 +414,13 @@ export async function POST(req: Request) {
         p_name: name,
         p_address: address,
         p_members: members,
-        p_ktp_photo: ktpPhoto,
-        p_kk_photo: kkPhoto,
       })
       if (rpcError) {
         if (rpcError.code === 'PGRST202')
-          throw new PosError('Jalankan migrasi edit pelanggan di Supabase terlebih dahulu.', 503)
+          throw new PosError(
+            'Jalankan migrasi penghapusan foto pelanggan di Supabase terlebih dahulu.',
+            503,
+          )
         if (rpcError.code === '23505')
           throw new PosError('NIK, nomor KK, atau NIK anggota baru saja digunakan.', 409)
         if (rpcError.code === '23514')
@@ -502,8 +449,6 @@ export async function POST(req: Request) {
       const members = familyMembers(body.members, nik)
       const niks = members.map((member) => member.nik)
 
-      const ktpPhoto = photo(body.ktpPhoto)
-      const kkPhoto = photo(body.kkPhoto)
       const [lastFamily, lastRegister, duplicateKK, duplicateMember] = await Promise.all([
         supabase
           .from('households')
@@ -533,8 +478,6 @@ export async function POST(req: Request) {
         name,
         address,
         members,
-        ktp_photo: ktpPhoto,
-        kk_photo: kkPhoto,
         stock: lastRegister?.stock ?? 0,
       })
       if (error) {
