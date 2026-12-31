@@ -1,18 +1,26 @@
-'use client'
+'use client';
 
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import {
   dateLabel,
   dateTime,
   dayKey,
   money,
   periods,
+  zone,
   type Entry,
   type Family,
   type Member,
   type Report,
   type Summary,
-} from '@/lib/pos-shared'
+} from '@/lib/pos-shared';
 
 const paths = {
   flame:
@@ -35,8 +43,8 @@ const paths = {
   file: 'M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6',
   check: 'm5 12 4 4L19 6',
   clock: 'M12 7v5l3 2m6-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',
-}
-type Glyph = keyof typeof paths
+};
+type Glyph = keyof typeof paths;
 function Icon({ name, size = 20 }: { name: Glyph; size?: number }) {
   return (
     <svg
@@ -53,42 +61,42 @@ function Icon({ name, size = 20 }: { name: Glyph; size?: number }) {
     >
       <path d={paths[name]} />
     </svg>
-  )
+  );
 }
 
 const solid =
-  'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#145340] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#0d4333] disabled:cursor-not-allowed disabled:bg-[#426b5e] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#145340]'
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#145340] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#0d4333] disabled:cursor-not-allowed disabled:bg-[#426b5e] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#145340]';
 const soft =
-  'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#d5e0d9] bg-white px-4 py-2 text-sm font-bold text-[#234a3c] hover:bg-[#edf4ee] disabled:cursor-not-allowed disabled:text-[#677970]'
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#d5e0d9] bg-white px-4 py-2 text-sm font-bold text-[#234a3c] hover:bg-[#edf4ee] disabled:cursor-not-allowed disabled:text-[#677970]';
 const input =
-  'min-h-12 w-full rounded-xl border border-[#d5dfd7] bg-[#fbfcfa] px-3.5 py-2.5 text-sm text-[#192d25] placeholder:text-[#566b60] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#257055]'
-const panel = 'rounded-[20px] border border-[#dfe8df] bg-white p-5 sm:p-6'
-const sub = 'text-sm leading-relaxed text-[#4e6458]'
+  'min-h-12 w-full rounded-xl border border-[#d5dfd7] bg-[#fbfcfa] px-3.5 py-2.5 text-sm text-[#192d25] placeholder:text-[#566b60] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#257055]';
+const panel = 'rounded-[20px] border border-[#dfe8df] bg-white p-5 sm:p-6';
+const sub = 'text-sm leading-relaxed text-[#4e6458]';
 const nav = [
   ['Ringkasan', 'grid'],
   ['Data Pelanggan', 'users'],
   ['Stok Barang', 'box'],
   ['Catat Penjualan', 'cart'],
   ['Laporan Penjualan', 'chart'],
-] as const
+] as const;
 const descriptions = [
   'Pantau aktivitas toko dan penjualan LPG Anda dalam satu tempat.',
   'Kelola data keluarga dan identitas pelanggan yang terdaftar.',
   'Perbarui jumlah tabung LPG 3 kg yang tersedia di toko.',
   'Verifikasi NIK dan kuota mingguan sebelum mencatat penjualan.',
   'Tinjau riwayat transaksi dan simpan rekap saat shift berakhir.',
-]
+];
 
 class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
   ) {
-    super(message)
+    super(message);
   }
 }
 async function api<T>(view = '', body?: Record<string, unknown>): Promise<T> {
-  let res
+  let res;
   try {
     res = await fetch(`/api/pos${view ? `?${view}` : ''}`, {
       cache: 'no-store',
@@ -99,14 +107,17 @@ async function api<T>(view = '', body?: Record<string, unknown>): Promise<T> {
             body: JSON.stringify(body),
           }
         : {}),
-    })
+    });
   } catch {
-    throw new Error('Koneksi terputus. Silakan coba lagi.')
+    throw new Error('Koneksi terputus. Silakan coba lagi.');
   }
-  const data = await res.json().catch(() => null)
+  const data = await res.json().catch(() => null);
   if (!res.ok || !data)
-    throw new ApiError(data?.error ?? 'Layanan belum tersedia. Silakan coba lagi.', res.status)
-  return data
+    throw new ApiError(
+      data?.error ?? 'Layanan belum tersedia. Silakan coba lagi.',
+      res.status,
+    );
+  return data;
 }
 function Brand({ dark = false }: { dark?: boolean }) {
   return (
@@ -120,16 +131,46 @@ function Brand({ dark = false }: { dark?: boolean }) {
         <div
           className={`text-lg font-extrabold tracking-tight ${dark ? 'text-white' : 'text-[#18362b]'}`}
         >
-          Geritan LPG
+          KDKMP GERITAN
         </div>
         <div
           className={`text-xs font-bold tracking-[0.14em] ${dark ? 'text-[#c5ddce]' : 'text-[#4e695b]'}`}
         >
-          POINT OF SALE
+          POS Subsidi Gas LPG
         </div>
       </div>
     </div>
-  )
+  );
+}
+
+const currentDateFormatter = new Intl.DateTimeFormat('id-ID', {
+  timeZone: zone,
+  dateStyle: 'long',
+});
+const currentTimeFormatter = new Intl.DateTimeFormat('id-ID', {
+  timeZone: zone,
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+});
+
+function LiveDateTime({ day }: { day: string }) {
+  const [now, setNow] = useState<Date | null>(null);
+
+  useEffect(() => {
+    const update = () => setNow(new Date());
+    update();
+    const interval = window.setInterval(update, 1000);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  return (
+    <time dateTime={now?.toISOString()}>
+      {now ? currentDateFormatter.format(now) : dateLabel(day)} ·{' '}
+      {now ? currentTimeFormatter.format(now) : '--:--:--'} WIB
+    </time>
+  );
 }
 
 function Cylinders() {
@@ -141,10 +182,25 @@ function Cylinders() {
       aria-label="Ilustrasi tabung gas LPG 3 kilogram"
     >
       <defs>
-        <pattern id="art-grid" width="31" height="31" patternUnits="userSpaceOnUse">
-          <path d="M31 0H0v31" fill="none" stroke="#9bc4a3" strokeOpacity=".17" />
+        <pattern
+          id="art-grid"
+          width="31"
+          height="31"
+          patternUnits="userSpaceOnUse"
+        >
+          <path
+            d="M31 0H0v31"
+            fill="none"
+            stroke="#9bc4a3"
+            strokeOpacity=".17"
+          />
         </pattern>
-        <linearGradient id="tank" x2="1" y2=".22" gradientUnits="objectBoundingBox">
+        <linearGradient
+          id="tank"
+          x2="1"
+          y2=".22"
+          gradientUnits="objectBoundingBox"
+        >
           <stop stopColor="#a8cf6d" />
           <stop offset=".47" stopColor="#e4f6ac" />
           <stop offset="1" stopColor="#8eb557" />
@@ -154,11 +210,32 @@ function Cylinders() {
           <stop offset="1" stopColor="#4a9671" />
         </linearGradient>
       </defs>
-      <rect x="2" y="8" width="486" height="255" rx="25" fill="url(#art-grid)" />
+      <rect
+        x="2"
+        y="8"
+        width="486"
+        height="255"
+        rx="25"
+        fill="url(#art-grid)"
+      />
       <circle cx="244" cy="139" r="109" fill="#2e654f" />
-      <circle cx="244" cy="139" r="123" fill="none" stroke="#65967b" strokeDasharray="3 7" />
+      <circle
+        cx="244"
+        cy="139"
+        r="123"
+        fill="none"
+        stroke="#65967b"
+        strokeDasharray="3 7"
+      />
       <path d="M42 236h406" stroke="#78a48b" strokeOpacity=".8" />
-      <ellipse cx="242" cy="239" rx="151" ry="15" fill="#0c392b" opacity=".56" />
+      <ellipse
+        cx="242"
+        cy="239"
+        rx="151"
+        ry="15"
+        fill="#0c392b"
+        opacity=".56"
+      />
       <g transform="translate(91 34) rotate(-12 75 130)">
         <path
           d="M48 75V54q0-9 9-9h33q9 0 9 9v21H87V57H60v18"
@@ -166,7 +243,12 @@ function Cylinders() {
           stroke="#123e2f"
           strokeWidth="2"
         />
-        <path d="M44 187h58l-3 23H47z" fill="#28654b" stroke="#123e2f" strokeWidth="2" />
+        <path
+          d="M44 187h58l-3 23H47z"
+          fill="#28654b"
+          stroke="#123e2f"
+          strokeWidth="2"
+        />
         <rect
           x="24"
           y="70"
@@ -186,7 +268,12 @@ function Cylinders() {
           stroke="#123e2f"
           strokeWidth="2"
         />
-        <path d="M36 183h54l-3 21H39z" fill="#28654b" stroke="#123e2f" strokeWidth="2" />
+        <path
+          d="M36 183h54l-3 21H39z"
+          fill="#28654b"
+          stroke="#123e2f"
+          strokeWidth="2"
+        />
         <rect
           x="19"
           y="71"
@@ -205,8 +292,18 @@ function Cylinders() {
         stroke="#153f2b"
         strokeWidth="2.5"
       />
-      <path d="M234 70h23v13h-23zm7-5h9v7h-9z" fill="#649248" stroke="#153f2b" strokeWidth="2" />
-      <path d="M204 212h82l-5 26h-72z" fill="#82ab51" stroke="#153f2b" strokeWidth="2.5" />
+      <path
+        d="M234 70h23v13h-23zm7-5h9v7h-9z"
+        fill="#649248"
+        stroke="#153f2b"
+        strokeWidth="2"
+      />
+      <path
+        d="M204 212h82l-5 26h-72z"
+        fill="#82ab51"
+        stroke="#153f2b"
+        strokeWidth="2.5"
+      />
       <rect
         x="178"
         y="79"
@@ -257,7 +354,7 @@ function Cylinders() {
       <circle cx="128" cy="208" r="2" fill="#d8f0ae" />
       <circle cx="417" cy="179" r="3" fill="#a6c48e" />
     </svg>
-  )
+  );
 }
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -265,9 +362,15 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
       {label}
       {children}
     </label>
-  )
+  );
 }
-function Notice({ children, good = false }: { children: ReactNode; good?: boolean }) {
+function Notice({
+  children,
+  good = false,
+}: {
+  children: ReactNode;
+  good?: boolean;
+}) {
   return (
     <p
       role={good ? 'status' : 'alert'}
@@ -275,30 +378,34 @@ function Notice({ children, good = false }: { children: ReactNode; good?: boolea
     >
       {children}
     </p>
-  )
+  );
 }
 function Login({
   onLogin,
   initialNotice,
 }: {
-  onLogin: (summary: Summary) => void
-  initialNotice: string
+  onLogin: (summary: Summary) => void;
+  initialNotice: string;
 }) {
-  const [visible, setVisible] = useState(false)
-  const [err, setErr] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [visible, setVisible] = useState(false);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
   async function login(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    const f = new FormData(e.currentTarget)
-    setBusy(true)
-    setErr('')
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    setBusy(true);
+    setErr('');
     try {
-      await api('', { action: 'login', username: f.get('username'), password: f.get('password') })
-      onLogin(await api<Summary>())
+      await api('', {
+        action: 'login',
+        username: f.get('username'),
+        password: f.get('password'),
+      });
+      onLogin(await api<Summary>());
     } catch (e) {
-      setErr((e as Error).message)
+      setErr((e as Error).message);
     } finally {
-      setBusy(false)
+      setBusy(false);
     }
   }
   return (
@@ -387,7 +494,11 @@ function Login({
                     />
                     <button
                       type="button"
-                      aria-label={visible ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                      aria-label={
+                        visible
+                          ? 'Sembunyikan kata sandi'
+                          : 'Tampilkan kata sandi'
+                      }
                       aria-pressed={visible}
                       className="absolute inset-y-0 right-0 grid w-12 place-items-center text-[#486557]"
                       onClick={() => setVisible(!visible)}
@@ -396,7 +507,9 @@ function Login({
                     </button>
                   </span>
                 </Field>
-                {(err || initialNotice) && <Notice>{err || initialNotice}</Notice>}
+                {(err || initialNotice) && (
+                  <Notice>{err || initialNotice}</Notice>
+                )}
                 <button
                   className={`${solid} mt-1 min-h-12 w-full justify-between px-4`}
                   disabled={busy}
@@ -406,7 +519,8 @@ function Login({
                 </button>
               </form>
               <div className="mt-6 flex items-start gap-2 border-t border-[#e0e8e0] pt-4 text-sm text-[#4e6458]">
-                <Icon name="shield" size={18} /> Hanya untuk admin pangkalan LPG Geritan.
+                <Icon name="shield" size={18} /> Hanya untuk admin pangkalan LPG
+                Geritan.
               </div>
             </div>
           </section>
@@ -417,7 +531,7 @@ function Login({
         </footer>
       </div>
     </main>
-  )
+  );
 }
 
 function Empty({
@@ -425,9 +539,9 @@ function Empty({
   icon = 'file',
   children,
 }: {
-  title: string
-  icon?: Glyph
-  children?: ReactNode
+  title: string;
+  icon?: Glyph;
+  children?: ReactNode;
 }) {
   return (
     <div className="rounded-2xl border border-dashed border-[#d9e5d9] bg-[#fafcf8] px-4 py-9 text-center">
@@ -437,18 +551,34 @@ function Empty({
       <p className="font-bold">{title}</p>
       {children && <p className={`mt-1 ${sub}`}>{children}</p>}
     </div>
-  )
+  );
 }
-function Entries({ rows, empty = 'Belum ada transaksi' }: { rows: Entry[]; empty?: string }) {
+function Entries({
+  rows,
+  empty = 'Belum ada transaksi',
+}: {
+  rows: Entry[];
+  empty?: string;
+}) {
   if (!rows.length)
-    return <Empty title={empty}>Catatan akan muncul di sini setelah tersimpan.</Empty>
+    return (
+      <Empty title={empty}>
+        Catatan akan muncul di sini setelah tersimpan.
+      </Empty>
+    );
   return (
     <ul className="divide-y divide-[#e5ece4]">
       {rows.map((row) => (
         <li className="flex items-center gap-3 py-3" key={row.id}>
           <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#edf4eb] text-[#35644e]">
             <Icon
-              name={row.kind === 'sale' ? 'cart' : row.kind === 'stock' ? 'box' : 'file'}
+              name={
+                row.kind === 'sale'
+                  ? 'cart'
+                  : row.kind === 'stock'
+                    ? 'box'
+                    : 'file'
+              }
               size={18}
             />
           </div>
@@ -466,12 +596,14 @@ function Entries({ rows, empty = 'Belum ada transaksi' }: { rows: Entry[]; empty
             {row.note && <p className={`${sub} break-words`}>{row.note}</p>}
           </div>
           {row.amount != null && (
-            <span className="text-right text-sm font-extrabold">{money(row.amount)}</span>
+            <span className="text-right text-sm font-extrabold">
+              {money(row.amount)}
+            </span>
           )}
         </li>
       ))}
     </ul>
-  )
+  );
 }
 function Metrics({ data }: { data: Summary }) {
   const items = [
@@ -479,7 +611,7 @@ function Metrics({ data }: { data: Summary }) {
     ['Penjualan hari ini', `${data.todayCount} tabung`, 'cart'],
     ['Pendapatan hari ini', money(data.todayAmount), 'chart'],
     ['KK terdaftar', data.families, 'users'],
-  ] as const
+  ] as const;
   return (
     <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
       {items.map(([label, value, icon]) => (
@@ -488,49 +620,76 @@ function Metrics({ data }: { data: Summary }) {
             <Icon name={icon} size={19} />
           </div>
           <div className={sub}>{label}</div>
-          <div className="mt-1 text-lg font-extrabold tracking-tight sm:text-2xl">{value}</div>
+          <div className="mt-1 text-lg font-extrabold tracking-tight sm:text-2xl">
+            {value}
+          </div>
         </div>
       ))}
     </div>
-  )
+  );
 }
-function Pager({ page, total, set }: { page: number; total: number; set: (n: number) => void }) {
+function Pager({
+  page,
+  total,
+  set,
+}: {
+  page: number;
+  total: number;
+  set: (n: number) => void;
+}) {
   return total > 1 ? (
     <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-      <button className={soft} type="button" disabled={page <= 1} onClick={() => set(page - 1)}>
+      <button
+        className={soft}
+        type="button"
+        disabled={page <= 1}
+        onClick={() => set(page - 1)}
+      >
         Sebelumnya
       </button>
       <span className={sub}>
         {page} / {total}
       </span>
-      <button type="button" className={soft} disabled={page >= total} onClick={() => set(page + 1)}>
+      <button
+        type="button"
+        className={soft}
+        disabled={page >= total}
+        onClick={() => set(page + 1)}
+      >
         Berikutnya
       </button>
     </div>
-  ) : null
+  ) : null;
 }
 function useData<T>(url: string, revision: number) {
-  const [state, setState] = useState<{ key: string; data?: T; error?: string }>({ key: '' })
-  const key = `${url}|${revision}`
+  const [state, setState] = useState<{ key: string; data?: T; error?: string }>(
+    { key: '' },
+  );
+  const key = `${url}|${revision}`;
   useEffect(() => {
-    let live = true
+    let live = true;
     api<T>(url).then(
       (data) => {
-        if (live) setState({ key, data })
+        if (live) setState({ key, data });
       },
       (e) => {
-        if (live) setState({ key, error: e.message })
+        if (live) setState({ key, error: e.message });
       },
-    )
+    );
     return () => {
-      live = false
-    }
-  }, [key, url])
-  return state.key === key ? state : { key }
+      live = false;
+    };
+  }, [key, url]);
+  return state.key === key ? state : { key };
 }
-type List<T> = { docs: T[]; totalPages: number }
-type Mutate = (b: Record<string, unknown>, message: string) => Promise<boolean>
-type BuyerOption = { nik: string; name: string; familyName: string; kk: string }
+type List<T> = { docs: T[]; totalPages: number };
+type Mutate = (b: Record<string, unknown>, message: string) => Promise<boolean>;
+type BuyerOption = {
+  nik: string;
+  name: string;
+  familyName: string;
+  kk: string;
+};
 
 function FamilyForm({
   initial,
@@ -538,32 +697,37 @@ function FamilyForm({
   busy,
   back,
 }: {
-  initial?: Family
-  save: Mutate
-  busy: boolean
-  back: () => void
+  initial?: Family;
+  save: Mutate;
+  busy: boolean;
+  back: () => void;
 }) {
   const [draft, setDraft] = useState(() => ({
     nik: initial?.nik ?? '',
     name: initial?.name ?? '',
     address: initial?.address ?? '',
     kk: initial?.kk ?? '',
-  }))
+  }));
   const [members, setMembers] = useState<Member[]>(
-    () => initial?.members.map((member) => ({ ...member })) ?? [{ name: '', nik: '' }],
-  )
+    () =>
+      initial?.members.map((member) => ({ ...member })) ?? [
+        { name: '', nik: '' },
+      ],
+  );
   async function submit(e: FormEvent) {
-    e.preventDefault()
+    e.preventDefault();
     const body = initial
       ? { action: 'family-update', id: initial.id, ...draft, members }
-      : { action: 'family', ...draft, members }
+      : { action: 'family', ...draft, members };
     if (
       await save(
         body,
-        initial ? 'Data pelanggan berhasil diperbarui.' : 'Data pelanggan berhasil disimpan.',
+        initial
+          ? 'Data pelanggan berhasil diperbarui.'
+          : 'Data pelanggan berhasil disimpan.',
       )
     )
-      back()
+      back();
   }
   return (
     <form className={`${panel} grid gap-5`} onSubmit={submit}>
@@ -638,7 +802,9 @@ function FamilyForm({
                 value={m.name}
                 onChange={(e) =>
                   setMembers((prev) =>
-                    prev.map((x, j) => (i === j ? { ...x, name: e.target.value } : x)),
+                    prev.map((x, j) =>
+                      i === j ? { ...x, name: e.target.value } : x,
+                    ),
                   )
                 }
               />
@@ -653,7 +819,9 @@ function FamilyForm({
                 value={m.nik}
                 onChange={(e) =>
                   setMembers((prev) =>
-                    prev.map((x, j) => (i === j ? { ...x, nik: e.target.value } : x)),
+                    prev.map((x, j) =>
+                      i === j ? { ...x, nik: e.target.value } : x,
+                    ),
                   )
                 }
               />
@@ -662,7 +830,9 @@ function FamilyForm({
               className={soft}
               type="button"
               disabled={members.length < 2}
-              onClick={() => setMembers((prev) => prev.filter((_, j) => j !== i))}
+              onClick={() =>
+                setMembers((prev) => prev.filter((_, j) => j !== i))
+              }
               aria-label={`Hapus anggota ${i + 1}`}
             >
               Hapus
@@ -671,25 +841,36 @@ function FamilyForm({
         ))}
       </section>
       <div>
-        <p className={`mb-3 ${sub}`}>Pastikan seluruh anggota tercantum, termasuk pemilik KTP.</p>
+        <p className={`mb-3 ${sub}`}>
+          Pastikan seluruh anggota tercantum, termasuk pemilik KTP.
+        </p>
         <button className={solid} disabled={busy}>
-          <Icon name="check" size={17} /> {initial ? 'Simpan perubahan' : 'Simpan data pelanggan'}
+          <Icon name="check" size={17} />{' '}
+          {initial ? 'Simpan perubahan' : 'Simpan data pelanggan'}
         </button>
       </div>
     </form>
-  )
+  );
 }
 
-function Customers({ revision, save, busy }: { revision: number; save: Mutate; busy: boolean }) {
-  const [add, setAdd] = useState(false)
-  const [editing, setEditing] = useState<Family>()
-  const [typed, setTyped] = useState('')
-  const [term, setTerm] = useState('')
-  const [page, setPage] = useState(1)
+function Customers({
+  revision,
+  save,
+  busy,
+}: {
+  revision: number;
+  save: Mutate;
+  busy: boolean;
+}) {
+  const [add, setAdd] = useState(false);
+  const [editing, setEditing] = useState<Family>();
+  const [typed, setTyped] = useState('');
+  const [term, setTerm] = useState('');
+  const [page, setPage] = useState(1);
   const data = useData<List<Family>>(
     `view=families&q=${encodeURIComponent(term)}&page=${page}`,
     revision,
-  )
+  );
   if (add || editing)
     return (
       <FamilyForm
@@ -697,14 +878,14 @@ function Customers({ revision, save, busy }: { revision: number; save: Mutate; b
         save={save}
         busy={busy}
         back={() => {
-          setAdd(false)
-          setEditing(undefined)
-          setPage(1)
-          setTyped('')
-          setTerm('')
+          setAdd(false);
+          setEditing(undefined);
+          setPage(1);
+          setTyped('');
+          setTerm('');
         }}
       />
-    )
+    );
   return (
     <section className={panel}>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -716,9 +897,9 @@ function Customers({ revision, save, busy }: { revision: number; save: Mutate; b
       <form
         className="mt-4 mb-5 flex gap-2"
         onSubmit={(e) => {
-          e.preventDefault()
-          setPage(1)
-          setTerm(typed)
+          e.preventDefault();
+          setPage(1);
+          setTerm(typed);
         }}
       >
         <input
@@ -742,17 +923,27 @@ function Customers({ revision, save, busy }: { revision: number; save: Mutate; b
           Memuat daftar pelanggan…
         </p>
       ) : !data.data.docs.length ? (
-        <Empty icon="users" title={term ? 'Pelanggan tidak ditemukan' : 'Belum ada pelanggan'}>
-          {term ? 'Coba kata kunci lain.' : 'Tambahkan data KK pertama untuk memulai.'}
+        <Empty
+          icon="users"
+          title={term ? 'Pelanggan tidak ditemukan' : 'Belum ada pelanggan'}
+        >
+          {term
+            ? 'Coba kata kunci lain.'
+            : 'Tambahkan data KK pertama untuk memulai.'}
         </Empty>
       ) : (
         <ul className="grid gap-3">
           {data.data.docs.map((f) => (
-            <li key={f.id} className="min-w-0 rounded-xl border border-[#dce7da] p-3 sm:p-4">
+            <li
+              key={f.id}
+              className="min-w-0 rounded-xl border border-[#dce7da] p-3 sm:p-4"
+            >
               <details>
                 <summary className="min-h-11 cursor-pointer text-sm font-bold">
                   <span className="text-base">{f.name}</span>{' '}
-                  <span className="font-normal text-[#52675b]">· {f.members.length} anggota</span>
+                  <span className="font-normal text-[#52675b]">
+                    · {f.members.length} anggota
+                  </span>
                 </summary>
                 <div className="grid gap-3 break-words">
                   <p className={sub}>
@@ -760,7 +951,8 @@ function Customers({ revision, save, busy }: { revision: number; save: Mutate; b
                     <br />
                     {f.address}
                     <br />
-                    Terdaftar {dateTime(f.createdAt)} · Stok saat input: {f.stock} tabung
+                    Terdaftar {dateTime(f.createdAt)} · Stok saat input:{' '}
+                    {f.stock} tabung
                   </p>
                   <ul className="grid gap-1 text-sm">
                     {f.members.map((m) => (
@@ -788,7 +980,7 @@ function Customers({ revision, save, busy }: { revision: number; save: Mutate; b
       )}
       <Pager page={page} total={data.data?.totalPages ?? 1} set={setPage} />
     </section>
-  )
+  );
 }
 
 function Stock({
@@ -797,17 +989,17 @@ function Stock({
   save,
   busy,
 }: {
-  summary: Summary
-  revision: number
-  save: Mutate
-  busy: boolean
+  summary: Summary;
+  revision: number;
+  save: Mutate;
+  busy: boolean;
 }) {
-  const [page, setPage] = useState(1)
-  const [baseStock, setBaseStock] = useState<number | null>(null)
-  const [editing, setEditing] = useState(false)
-  const [stockValue, setStockValue] = useState('')
-  const [note, setNote] = useState('')
-  const data = useData<List<Entry>>(`view=stock&page=${page}`, revision)
+  const [page, setPage] = useState(1);
+  const [baseStock, setBaseStock] = useState<number | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [stockValue, setStockValue] = useState('');
+  const [note, setNote] = useState('');
+  const data = useData<List<Entry>>(`view=stock&page=${page}`, revision);
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_1.3fr]">
       <section className={`${panel} grid content-start gap-4`}>
@@ -824,10 +1016,10 @@ function Stock({
               className={soft}
               disabled={busy}
               onClick={() => {
-                setBaseStock(summary.stock)
-                setStockValue(String(summary.stock))
-                setNote('')
-                setEditing(true)
+                setBaseStock(summary.stock);
+                setStockValue(String(summary.stock));
+                setNote('');
+                setEditing(true);
               }}
             >
               Edit stok
@@ -838,7 +1030,7 @@ function Stock({
           <form
             className="grid gap-4"
             onSubmit={async (e) => {
-              e.preventDefault()
+              e.preventDefault();
               if (
                 await save(
                   {
@@ -850,10 +1042,10 @@ function Stock({
                   'Stok tersedia berhasil diperbarui.',
                 )
               ) {
-                setEditing(false)
-                setBaseStock(null)
-                setStockValue('')
-                setNote('')
+                setEditing(false);
+                setBaseStock(null);
+                setStockValue('');
+                setNote('');
               }
             }}
           >
@@ -886,10 +1078,10 @@ function Stock({
                 className={soft}
                 disabled={busy}
                 onClick={() => {
-                  setEditing(false)
-                  setBaseStock(null)
-                  setStockValue('')
-                  setNote('')
+                  setEditing(false);
+                  setBaseStock(null);
+                  setStockValue('');
+                  setNote('');
                 }}
               >
                 Batal
@@ -915,34 +1107,46 @@ function Stock({
         <Pager page={page} total={data.data?.totalPages ?? 1} set={setPage} />
       </section>
     </div>
-  )
+  );
 }
 
-function Sales({ summary, save, busy }: { summary: Summary; save: Mutate; busy: boolean }) {
-  const [nik, setNik] = useState('')
-  const [buyerSearch, setBuyerSearch] = useState('')
-  const [selectedBuyer, setSelectedBuyer] = useState<BuyerOption>()
-  const [buyerOptions, setBuyerOptions] = useState<BuyerOption[]>([])
-  const [buyerOptionsOpen, setBuyerOptionsOpen] = useState(false)
-  const [buyerOptionsLoading, setBuyerOptionsLoading] = useState(false)
-  const [buyerOptionsFailure, setBuyerOptionsFailure] = useState('')
-  const [amount, setAmount] = useState('')
-  const [lookup, setLookup] = useState<{ name: string; locked: boolean; message: string }>()
-  const [searching, setSearching] = useState(false)
-  const [failure, setFailure] = useState('')
+function Sales({
+  summary,
+  save,
+  busy,
+}: {
+  summary: Summary;
+  save: Mutate;
+  busy: boolean;
+}) {
+  const [nik, setNik] = useState('');
+  const [buyerSearch, setBuyerSearch] = useState('');
+  const [selectedBuyer, setSelectedBuyer] = useState<BuyerOption>();
+  const [buyerOptions, setBuyerOptions] = useState<BuyerOption[]>([]);
+  const [buyerOptionsOpen, setBuyerOptionsOpen] = useState(false);
+  const [buyerOptionsLoading, setBuyerOptionsLoading] = useState(false);
+  const [buyerOptionsFailure, setBuyerOptionsFailure] = useState('');
+  const [amount, setAmount] = useState('');
+  const [lookup, setLookup] = useState<{
+    name: string;
+    locked: boolean;
+    message: string;
+  }>();
+  const [searching, setSearching] = useState(false);
+  const [failure, setFailure] = useState('');
   useEffect(() => {
-    if (!buyerOptionsOpen) return
-    let active = true
-    setBuyerOptionsLoading(true)
-    setBuyerOptionsFailure('')
+    if (!buyerOptionsOpen) return;
+    let active = true;
+    setBuyerOptionsLoading(true);
+    setBuyerOptionsFailure('');
     const timer = window.setTimeout(async () => {
-      const term = buyerSearch.trim()
+      const term = buyerSearch.trim();
       try {
         const result = await api<List<Family>>(
           `view=families&page=1${term ? `&q=${encodeURIComponent(term)}` : ''}`,
-        )
-        if (!active) return
-        const normalized = term.toLocaleLowerCase()
+        );
+        if (!active) return;
+        const normalized = term.toLocaleLowerCase();
         const matches = result.docs.flatMap((family) =>
           family.members
             .filter(
@@ -959,47 +1163,51 @@ function Sales({ summary, save, busy }: { summary: Summary; save: Mutate; busy: 
               familyName: family.name,
               kk: family.kk,
             })),
-        )
+        );
         setBuyerOptions(
-          Array.from(new Map(matches.map((option) => [option.nik, option])).values()).slice(0, 20),
-        )
+          Array.from(
+            new Map(matches.map((option) => [option.nik, option])).values(),
+          ).slice(0, 20),
+        );
       } catch (e) {
-        if (active) setBuyerOptionsFailure((e as Error).message)
+        if (active) setBuyerOptionsFailure((e as Error).message);
       } finally {
-        if (active) setBuyerOptionsLoading(false)
+        if (active) setBuyerOptionsLoading(false);
       }
-    }, 250)
+    }, 250);
     return () => {
-      active = false
-      window.clearTimeout(timer)
-    }
-  }, [buyerOptionsOpen, buyerSearch])
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [buyerOptionsOpen, buyerSearch]);
 
   function chooseBuyer(option: BuyerOption) {
-    setNik(option.nik)
-    setBuyerSearch(option.nik)
-    setSelectedBuyer(option)
-    setBuyerOptionsOpen(false)
-    setLookup(undefined)
-    setFailure('')
+    setNik(option.nik);
+    setBuyerSearch(option.nik);
+    setSelectedBuyer(option);
+    setBuyerOptionsOpen(false);
+    setLookup(undefined);
+    setFailure('');
   }
 
   async function check(e: FormEvent) {
-    e.preventDefault()
+    e.preventDefault();
     if (!/^\d{16}$/.test(nik)) {
-      setFailure('Pilih pelanggan dari daftar atau masukkan 16 digit NIK terdaftar.')
-      return
+      setFailure(
+        'Pilih pelanggan dari daftar atau masukkan 16 digit NIK terdaftar.',
+      );
+      return;
     }
-    setBuyerOptionsOpen(false)
-    setSearching(true)
-    setFailure('')
-    setLookup(undefined)
+    setBuyerOptionsOpen(false);
+    setSearching(true);
+    setFailure('');
+    setLookup(undefined);
     try {
-      setLookup(await api('', { action: 'lookup', nik }))
+      setLookup(await api('', { action: 'lookup', nik }));
     } catch (e) {
-      setFailure((e as Error).message)
+      setFailure((e as Error).message);
     } finally {
-      setSearching(false)
+      setSearching(false);
     }
   }
   return (
@@ -1007,25 +1215,38 @@ function Sales({ summary, save, busy }: { summary: Summary; save: Mutate; busy: 
       <section className={`${panel} grid content-start gap-4`}>
         <div>
           <h2 className="text-lg font-extrabold">Transaksi baru</h2>
-          <p className={sub}>LPG 3 kg · 1 tabung per transaksi · {summary.stock} tabung tersedia</p>
+          <p className={sub}>
+            LPG 3 kg · 1 tabung per transaksi · {summary.stock} tabung tersedia
+          </p>
         </div>
         {summary.closed && (
-          <Notice>Shift hari ini telah ditutup. Penjualan dilanjutkan besok.</Notice>
+          <Notice>
+            Shift hari ini telah ditutup. Penjualan dilanjutkan besok.
+          </Notice>
         )}
         {!summary.closed && summary.stock === 0 && (
           <Notice>Stok habis. Perbarui stok untuk mencatat penjualan.</Notice>
         )}
-        <form onSubmit={check} className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
+        <form
+          onSubmit={check}
+          className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end"
+        >
           <div className="grid min-w-0 gap-1.5">
-            <label htmlFor="buyer-search" className="text-sm font-bold text-[#233c31]">
+            <label
+              htmlFor="buyer-search"
+              className="text-sm font-bold text-[#233c31]"
+            >
               NIK pembeli
             </label>
             <div
               className="relative"
               onBlur={(event) => {
-                const next = event.relatedTarget
-                if (!(next instanceof Node) || !event.currentTarget.contains(next))
-                  setBuyerOptionsOpen(false)
+                const next = event.relatedTarget;
+                if (
+                  !(next instanceof Node) ||
+                  !event.currentTarget.contains(next)
+                )
+                  setBuyerOptionsOpen(false);
               }}
             >
               <input
@@ -1048,27 +1269,37 @@ function Sales({ summary, save, busy }: { summary: Summary; save: Mutate; busy: 
                 value={buyerSearch}
                 onFocus={() => setBuyerOptionsOpen(true)}
                 onChange={(event) => {
-                  const value = event.target.value
-                  setBuyerSearch(value)
-                  setNik(/^\d{16}$/.test(value) ? value : '')
-                  setSelectedBuyer(undefined)
-                  setLookup(undefined)
-                  setFailure('')
-                  setBuyerOptionsOpen(true)
+                  const value = event.target.value;
+                  setBuyerSearch(value);
+                  setNik(/^\d{16}$/.test(value) ? value : '');
+                  setSelectedBuyer(undefined);
+                  setLookup(undefined);
+                  setFailure('');
+                  setBuyerOptionsOpen(true);
                 }}
               />
               {buyerOptionsOpen && (
                 <div className="absolute top-full z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-[#d5dfd7] bg-white p-1 shadow-xl">
                   {buyerOptionsLoading ? (
-                    <p role="status" className="px-3 py-2 text-sm text-[#4e6458]">
+                    <p
+                      role="status"
+                      className="px-3 py-2 text-sm text-[#4e6458]"
+                    >
                       Mencari pelanggan…
                     </p>
                   ) : buyerOptionsFailure ? (
-                    <p role="alert" className="px-3 py-2 text-sm text-[#773f29]">
+                    <p
+                      role="alert"
+                      className="px-3 py-2 text-sm text-[#773f29]"
+                    >
                       {buyerOptionsFailure}
                     </p>
                   ) : buyerOptions.length ? (
-                    <ul id="buyer-options" role="listbox" aria-label="Pelanggan terdaftar">
+                    <ul
+                      id="buyer-options"
+                      role="listbox"
+                      aria-label="Pelanggan terdaftar"
+                    >
                       {buyerOptions.map((option) => (
                         <li key={option.nik}>
                           <button
@@ -1090,7 +1321,9 @@ function Sales({ summary, save, busy }: { summary: Summary; save: Mutate; busy: 
                     </ul>
                   ) : (
                     <p className="px-3 py-2 text-sm text-[#4e6458]">
-                      {buyerSearch ? 'Pelanggan tidak ditemukan.' : 'Belum ada data pelanggan.'}
+                      {buyerSearch
+                        ? 'Pelanggan tidak ditemukan.'
+                        : 'Belum ada data pelanggan.'}
                     </p>
                   )}
                 </div>
@@ -1102,7 +1335,10 @@ function Sales({ summary, save, busy }: { summary: Summary; save: Mutate; busy: 
               </p>
             )}
           </div>
-          <button className={soft} disabled={searching || busy || !/^\d{16}$/.test(nik)}>
+          <button
+            className={soft}
+            disabled={searching || busy || !/^\d{16}$/.test(nik)}
+          >
             <Icon name="search" size={18} />
             {searching ? 'Memeriksa…' : 'Cek NIK'}
           </button>
@@ -1113,24 +1349,26 @@ function Sales({ summary, save, busy }: { summary: Summary; save: Mutate; busy: 
             <Notice good={!lookup.locked}>
               <strong>{lookup.name}</strong>
               <br />
-              {lookup.locked ? lookup.message : 'NIK terdaftar dan kuota KK masih tersedia.'}
+              {lookup.locked
+                ? lookup.message
+                : 'NIK terdaftar dan kuota KK masih tersedia.'}
             </Notice>
             {!lookup.locked && (
               <form
                 className="grid gap-3"
                 onSubmit={async (e) => {
-                  e.preventDefault()
+                  e.preventDefault();
                   if (
                     await save(
                       { action: 'sale', nik, amount: Number(amount) },
                       'Penjualan tersimpan dan stok berkurang satu tabung.',
                     )
                   ) {
-                    setNik('')
-                    setBuyerSearch('')
-                    setSelectedBuyer(undefined)
-                    setAmount('')
-                    setLookup(undefined)
+                    setNik('');
+                    setBuyerSearch('');
+                    setSelectedBuyer(undefined);
+                    setAmount('');
+                    setLookup(undefined);
                   }
                 }}
               >
@@ -1148,7 +1386,10 @@ function Sales({ summary, save, busy }: { summary: Summary; save: Mutate; busy: 
                     placeholder="Contoh: 18000"
                   />
                 </Field>
-                <button className={solid} disabled={busy || summary.closed || summary.stock < 1}>
+                <button
+                  className={solid}
+                  disabled={busy || summary.closed || summary.stock < 1}
+                >
                   <Icon name="cart" size={17} /> Catat penjualan
                 </button>
               </form>
@@ -1161,7 +1402,7 @@ function Sales({ summary, save, busy }: { summary: Summary; save: Mutate; busy: 
         <Entries rows={summary.recent} />
       </section>
     </div>
-  )
+  );
 }
 
 function Reports({
@@ -1170,23 +1411,28 @@ function Reports({
   save,
   busy,
 }: {
-  summary: Summary
-  revision: number
-  save: Mutate
-  busy: boolean
+  summary: Summary;
+  revision: number;
+  save: Mutate;
+  busy: boolean;
 }) {
-  const [period, setPeriod] = useState(1)
-  const [page, setPage] = useState(1)
-  const close = useRef<HTMLDialogElement>(null)
-  const data = useData<Report>(`view=report&period=${period}&page=${page}`, revision)
+  const [period, setPeriod] = useState(1);
+  const [page, setPage] = useState(1);
+  const close = useRef<HTMLDialogElement>(null);
+  const data = useData<Report>(
+    `view=report&period=${period}&page=${page}`,
+    revision,
+  );
   return (
     <div className="grid gap-4">
-      <section className={`${panel} flex flex-wrap items-center justify-between gap-3`}>
+      <section
+        className={`${panel} flex flex-wrap items-center justify-between gap-3`}
+      >
         <div>
           <h2 className="text-lg font-extrabold">Rekap shift hari ini</h2>
           <p className={sub}>
-            {dateLabel(summary.day)} · {summary.todayCount} penjualan · {money(summary.todayAmount)}{' '}
-            · Stok {summary.stock} tabung
+            {dateLabel(summary.day)} · {summary.todayCount} penjualan ·{' '}
+            {money(summary.todayAmount)} · Stok {summary.stock} tabung
           </p>
         </div>
         <button
@@ -1207,8 +1453,8 @@ function Reports({
               className={input}
               value={period}
               onChange={(e) => {
-                setPeriod(Number(e.target.value))
-                setPage(1)
+                setPeriod(Number(e.target.value));
+                setPage(1);
               }}
             >
               {periods.map((p, i) => (
@@ -1226,7 +1472,10 @@ function Reports({
             <p className="mb-4 rounded-xl bg-[#eff6ea] px-4 py-3 text-sm font-bold">
               {data.data.sales} transaksi · {money(data.data.amount)}
             </p>
-            <Entries rows={data.data.entries} empty="Tidak ada penjualan di periode ini" />
+            <Entries
+              rows={data.data.entries}
+              empty="Tidak ada penjualan di periode ini"
+            />
           </>
         ) : (
           <p role="status" className={sub}>
@@ -1244,15 +1493,16 @@ function Reports({
           Tutup shift hari ini?
         </h2>
         <p className={`mt-2 ${sub}`}>
-          Rekap {summary.todayCount} penjualan, pendapatan {money(summary.todayAmount)}, dan stok{' '}
-          {summary.stock} tabung akan disimpan. Penjualan tidak bisa dicatat lagi hari ini.
+          Rekap {summary.todayCount} penjualan, pendapatan{' '}
+          {money(summary.todayAmount)}, dan stok {summary.stock} tabung akan
+          disimpan. Penjualan tidak bisa dicatat lagi hari ini.
         </p>
         <form
           className="mt-4 grid gap-3"
           onSubmit={async (e) => {
-            e.preventDefault()
-            const note = new FormData(e.currentTarget).get('note')
-            close.current?.close()
+            e.preventDefault();
+            const note = new FormData(e.currentTarget).get('note');
+            close.current?.close();
             await save(
               {
                 action: 'close',
@@ -1263,14 +1513,18 @@ function Reports({
                 day: summary.day,
               },
               'Shift ditutup dan rekap harian tersimpan.',
-            )
+            );
           }}
         >
           <Field label="Catatan shift (opsional)">
             <textarea className={input} name="note" rows={3} maxLength={400} />
           </Field>
           <div className="flex flex-wrap justify-end gap-2">
-            <button type="button" className={soft} onClick={() => close.current?.close()}>
+            <button
+              type="button"
+              className={soft}
+              onClick={() => close.current?.close()}
+            >
               Batal
             </button>
             <button className={solid} disabled={busy || summary.closed}>
@@ -1280,94 +1534,96 @@ function Reports({
         </form>
       </dialog>
     </div>
-  )
+  );
 }
 
 export default function HomePage() {
-  const [data, setData] = useState<Summary>()
-  const [checking, setChecking] = useState(true)
-  const [view, setView] = useState(0)
-  const [revision, setRevision] = useState(0)
-  const [notice, setNotice] = useState<{ text: string; good: boolean }>()
-  const [busy, setBusy] = useState(false)
-  const title = useRef<HTMLHeadingElement>(null)
-  const inFlight = useRef(false)
-  const version = useRef(0)
-  const feed = useRef('')
+  const [data, setData] = useState<Summary>();
+  const [checking, setChecking] = useState(true);
+  const [view, setView] = useState(0);
+  const [revision, setRevision] = useState(0);
+  const [notice, setNotice] = useState<{ text: string; good: boolean }>();
+  const [busy, setBusy] = useState(false);
+  const title = useRef<HTMLHeadingElement>(null);
+  const inFlight = useRef(false);
+  const version = useRef(0);
+  const feed = useRef('');
   const refresh = useCallback(async () => {
-    const request = ++version.current
+    const request = ++version.current;
     try {
-      const fresh = await api<Summary>()
-      if (request !== version.current) return
-      const stamp = `${fresh.day}:${fresh.sequence}:${fresh.families}`
+      const fresh = await api<Summary>();
+      if (request !== version.current) return;
+      const stamp = `${fresh.day}:${fresh.sequence}:${fresh.families}`;
       if (stamp !== feed.current) {
-        feed.current = stamp
-        setRevision((v) => v + 1)
+        feed.current = stamp;
+        setRevision((v) => v + 1);
       }
-      setData(fresh)
+      setData(fresh);
     } catch (e) {
-      if (request !== version.current) return
-      if (e instanceof ApiError && e.status === 401) setData(undefined)
-      else setNotice({ text: (e as Error).message, good: false })
+      if (request !== version.current) return;
+      if (e instanceof ApiError && e.status === 401) setData(undefined);
+      else setNotice({ text: (e as Error).message, good: false });
     } finally {
-      if (request === version.current) setChecking(false)
+      if (request === version.current) setChecking(false);
     }
-  }, [])
+  }, []);
   useEffect(() => {
-    void refresh()
+    void refresh();
     return () => {
-      version.current++
-    }
-  }, [refresh])
-  const signedIn = Boolean(data)
+      version.current++;
+    };
+  }, [refresh]);
+  const signedIn = Boolean(data);
   useEffect(() => {
-    if (!signedIn) return
+    if (!signedIn) return;
     const id = window.setInterval(() => {
-      if (document.visibilityState === 'visible' && !inFlight.current) void refresh()
-    }, 10000)
-    return () => window.clearInterval(id)
-  }, [signedIn, refresh])
+      if (document.visibilityState === 'visible' && !inFlight.current)
+        void refresh();
+    }, 10000);
+    return () => window.clearInterval(id);
+  }, [signedIn, refresh]);
   function go(next: number) {
-    setView(next)
-    setNotice(undefined)
-    requestAnimationFrame(() => title.current?.focus())
-    window.scrollTo(0, 0)
+    setView(next);
+    setNotice(undefined);
+    requestAnimationFrame(() => title.current?.focus());
+    window.scrollTo(0, 0);
   }
   async function save(body: Record<string, unknown>, message: string) {
-    if (inFlight.current) return false
-    inFlight.current = true
-    setBusy(true)
-    setNotice(undefined)
+    if (inFlight.current) return false;
+    inFlight.current = true;
+    setBusy(true);
+    setNotice(undefined);
     try {
-      await api('', body)
-      await refresh()
-      setRevision((v) => v + 1)
-      setNotice({ text: message, good: true })
-      return true
+      await api('', body);
+      await refresh();
+      setRevision((v) => v + 1);
+      setNotice({ text: message, good: true });
+      return true;
     } catch (e) {
-      if (e instanceof ApiError && (e.status === 401 || e.status === 409)) await refresh()
-      setNotice({ text: (e as Error).message, good: false })
-      return false
+      if (e instanceof ApiError && (e.status === 401 || e.status === 409))
+        await refresh();
+      setNotice({ text: (e as Error).message, good: false });
+      return false;
     } finally {
-      inFlight.current = false
-      setBusy(false)
+      inFlight.current = false;
+      setBusy(false);
     }
   }
   async function logout() {
-    if (inFlight.current) return
-    inFlight.current = true
-    setBusy(true)
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
     try {
-      await api('', { action: 'logout' })
-      version.current++
-      setData(undefined)
-      setNotice(undefined)
-      setView(0)
+      await api('', { action: 'logout' });
+      version.current++;
+      setData(undefined);
+      setNotice(undefined);
+      setView(0);
     } catch (e) {
-      setNotice({ text: (e as Error).message, good: false })
+      setNotice({ text: (e as Error).message, good: false });
     } finally {
-      setBusy(false)
-      inFlight.current = false
+      setBusy(false);
+      inFlight.current = false;
     }
   }
   if (!data)
@@ -1376,15 +1632,15 @@ export default function HomePage() {
         <Login
           initialNotice={notice?.text ?? ''}
           onLogin={(d) => {
-            version.current++
-            setChecking(false)
-            setData(d)
-            setNotice(undefined)
-            setView(0)
+            version.current++;
+            setChecking(false);
+            setData(d);
+            setNotice(undefined);
+            setView(0);
           }}
         />
       </div>
-    )
+    );
   return (
     <div className="min-h-screen bg-[#f3f7f0] text-[#1e352a] lg:grid lg:grid-cols-[244px_minmax(0,1fr)]">
       <aside className="flex flex-col gap-4 bg-[#183f31] px-4 py-4 text-white sm:px-6 lg:sticky lg:top-0 lg:h-screen lg:gap-8 lg:px-4 lg:py-6">
@@ -1399,7 +1655,10 @@ export default function HomePage() {
             <Icon name="logout" size={19} />
           </button>
         </div>
-        <nav aria-label="Menu POS" className="grid grid-cols-5 gap-1 lg:grid-cols-1 lg:gap-2">
+        <nav
+          aria-label="Menu POS"
+          className="grid grid-cols-5 gap-1 lg:grid-cols-1 lg:gap-2"
+        >
           {nav.map(([name, icon], i) => (
             <button
               type="button"
@@ -1411,7 +1670,9 @@ export default function HomePage() {
             >
               <Icon name={icon} size={19} />
               <span className="hidden sm:inline lg:inline">{name}</span>
-              <span className="sm:hidden">{['Home', 'Data KK', 'Stok', 'Jual', 'Rekap'][i]}</span>
+              <span className="sm:hidden">
+                {['Home', 'Data KK', 'Stok', 'Jual', 'Rekap'][i]}
+              </span>
             </button>
           ))}
         </nav>
@@ -1429,7 +1690,7 @@ export default function HomePage() {
         <header className="mb-5 flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="mb-2 text-xs font-extrabold tracking-[.16em] text-[#416b54]">
-              RUANG KERJA ADMIN
+              Dashboard
             </p>
             <h1
               ref={title}
@@ -1442,7 +1703,7 @@ export default function HomePage() {
           </div>
           <span className="inline-flex items-center gap-2 rounded-full border border-[#d6e4d6] bg-white px-3 py-2 text-sm font-bold text-[#405e4e]">
             <Icon name="calendar" size={17} />
-            {dateLabel(data.day)} · WIB
+            <LiveDateTime day={data.day} />
           </span>
         </header>
         {notice && (
@@ -1458,7 +1719,9 @@ export default function HomePage() {
                   <span className="size-2 rounded-full bg-[#39754d]" />
                   {data.closed ? 'SHIFT DITUTUP' : 'SHIFT AKTIF'}
                 </span>
-                <h2 className="text-xl font-extrabold sm:text-2xl">Operasional LPG Geritan</h2>
+                <h2 className="text-xl font-extrabold sm:text-2xl">
+                  Operasional LPG Geritan
+                </h2>
                 <p className="mt-1 text-sm text-[#e5f1e6]">
                   Kuota 1 tabung per KK setiap minggu, Senin–Minggu.
                 </p>
@@ -1482,11 +1745,17 @@ export default function HomePage() {
             </section>
           </div>
         )}
-        {view === 1 && <Customers revision={revision} save={save} busy={busy} />}
-        {view === 2 && <Stock summary={data} revision={revision} save={save} busy={busy} />}
+        {view === 1 && (
+          <Customers revision={revision} save={save} busy={busy} />
+        )}
+        {view === 2 && (
+          <Stock summary={data} revision={revision} save={save} busy={busy} />
+        )}
         {view === 3 && <Sales summary={data} save={save} busy={busy} />}
-        {view === 4 && <Reports summary={data} revision={revision} save={save} busy={busy} />}
+        {view === 4 && (
+          <Reports summary={data} revision={revision} save={save} busy={busy} />
+        )}
       </main>
     </div>
-  )
+  );
 }

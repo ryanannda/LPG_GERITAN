@@ -7,6 +7,7 @@ import {
   dayKey,
   money,
   periods,
+  zone,
   type Entry,
   type Family,
   type Member,
@@ -120,15 +121,45 @@ function Brand({ dark = false }: { dark?: boolean }) {
         <div
           className={`text-lg font-extrabold tracking-tight ${dark ? 'text-white' : 'text-[#18362b]'}`}
         >
-          Geritan LPG
+          KDKMP GERITAN
         </div>
         <div
           className={`text-xs font-bold tracking-[0.14em] ${dark ? 'text-[#c5ddce]' : 'text-[#4e695b]'}`}
         >
-          POINT OF SALE
+          POS Subsidi Gas LPG
         </div>
       </div>
     </div>
+  )
+}
+
+const currentDateFormatter = new Intl.DateTimeFormat('id-ID', {
+  timeZone: zone,
+  dateStyle: 'long',
+})
+const currentTimeFormatter = new Intl.DateTimeFormat('id-ID', {
+  timeZone: zone,
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+})
+
+function LiveDateTime({ day }: { day: string }) {
+  const [now, setNow] = useState<Date | null>(null)
+
+  useEffect(() => {
+    const update = () => setNow(new Date())
+    update()
+    const interval = window.setInterval(update, 1000)
+    return () => window.clearInterval(interval)
+  }, [])
+
+  return (
+    <time dateTime={now?.toISOString()}>
+      {now ? currentDateFormatter.format(now) : dateLabel(day)} ·{' '}
+      {now ? currentTimeFormatter.format(now) : '--:--:--'} WIB
+    </time>
   )
 }
 
@@ -1442,7 +1473,7 @@ export default function HomePage() {
           </div>
           <span className="inline-flex items-center gap-2 rounded-full border border-[#d6e4d6] bg-white px-3 py-2 text-sm font-bold text-[#405e4e]">
             <Icon name="calendar" size={17} />
-            {dateLabel(data.day)} · WIB
+            <LiveDateTime day={data.day} />
           </span>
         </header>
         {notice && (
